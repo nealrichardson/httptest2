@@ -267,3 +267,21 @@ test_that("If the httr2 request function exits with an error, capture_requests w
     )
   })
 })
+
+test_that("Generated .R mock files include linter and styler ignore directives", {
+  mock_dir <- tempfile()
+  on.exit(unlink(mock_dir, recursive = TRUE), add = TRUE)
+  with_mock_dir(mock_dir, {
+    request(httpbin$url("/status/418")) %>%
+      req_error(is_error = ~FALSE) %>%
+      req_perform()
+  })
+  r_file <- file.path(mock_dir, httpbin_mock_url, "status", "418.R")
+  lines <- readLines(r_file)
+  expect_identical(lines[1:2], c("# nolint start", "# styler: off"))
+  expect_identical(tail(lines, 2), c("# styler: on", "# nolint end"))
+  expect_false(any(grepl(" +$", lines)))
+  teapot <- source(r_file)$value
+  expect_s3_class(teapot, "httr2_response")
+  expect_identical(resp_status(teapot), 418L)
+})

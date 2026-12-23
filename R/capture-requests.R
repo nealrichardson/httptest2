@@ -177,12 +177,27 @@ save_response <- function(response, file, simplify = TRUE) {
     response$cache <- quote(new.env(parent = emptyenv()))
     response$request <- NULL
 
-    f <- file(dst_file, "wb", encoding = "UTF-8")
-    on.exit(close(f))
-    dput(response, file = f)
+    cat_wb(
+      paste0(
+        "# nolint start\n# styler: off\n",
+        dput_to_string(response),
+        "# styler: on\n# nolint end\n"
+      ),
+      file = dst_file
+    )
   }
   verbose_message("Writing ", normalizePath(dst_file))
   return(dst_file)
+}
+
+dput_to_string <- function(x) {
+  con <- rawConnection(raw(0), "w")
+  on.exit(close(con))
+  dput(x, file = con)
+  out <- rawToChar(rawConnectionValue(con))
+  Encoding(out) <- "UTF-8"
+  # Strip trailing spaces from dput() lines so styler leaves the file unchanged
+  gsub(" +\r?\n", "\n", out)
 }
 
 #' @rdname capture_requests
